@@ -9,7 +9,15 @@ public enum OsakiSetting
     ReducedEffects,
     ReducedFlashing,
     PreferredDifficulty,
-    TrackVolume
+    TrackVolume,
+    VisualPreset
+}
+
+public enum VisualPreset
+{
+    Minimal,
+    Reactive,
+    Immersive
 }
 
 public class OsakiConfigManager : IniConfigManager<OsakiSetting>
@@ -26,5 +34,6 @@ public class OsakiConfigManager : IniConfigManager<OsakiSetting>
         SetDefault(OsakiSetting.ReducedFlashing, false);
         SetDefault(OsakiSetting.PreferredDifficulty, "Normal");
         SetDefault(OsakiSetting.TrackVolume, 0.8, 0, 1);
+        SetDefault(OsakiSetting.VisualPreset, nameof(VisualPreset.Reactive));
     }
 }

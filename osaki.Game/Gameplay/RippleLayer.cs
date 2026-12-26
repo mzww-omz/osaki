@@ -27,8 +27,12 @@ public partial class RippleLayer : CompositeDrawable
     private Track? track;
     private double lastRippleTime = -1000;
     private int lastBeatIndex = -1;
-    private bool reducedEffects;
-    private bool reducedFlashing;
+    private bool ripplesEnabled = true;
+    private float rippleThreshold = 0.30f;
+    private double rippleCooldown = 240;
+
+    /// <summary>Live ripple count for the diagnostic overlay.</summary>
+    public int RippleCount => ripples.Count;
 
     /// <summary>Raised when the audio time crosses a beat from the chart's timing points.</summary>
     public event Action? OnBeat;
@@ -42,9 +46,12 @@ public partial class RippleLayer : CompositeDrawable
 
     public void SetTrack(Track? value) => track = value;
 
-    public void SetReducedEffects(bool reduced) => reducedEffects = reduced;
-
-    public void SetReducedFlashing(bool reduced) => reducedFlashing = reduced;
+    public void ApplySettings(VisualEffectSettings settings)
+    {
+        ripplesEnabled = settings.RipplesEnabled;
+        rippleThreshold = settings.RippleThreshold;
+        rippleCooldown = settings.RippleCooldownMs;
+    }
 
     public void UpdateGeometry(double gameTime, float ringRadius, IReadOnlyList<(double Time, double BeatLength)> beatTimes)
     {
@@ -55,7 +62,7 @@ public partial class RippleLayer : CompositeDrawable
 
     private void spawn_bass_ripples(double gameTime, float ringRadius)
     {
-        if (reducedEffects)
+        if (!ripplesEnabled)
             return;
 
         ReadOnlyMemory<float> amplitudes = track?.CurrentAmplitudes.FrequencyAmplitudes ?? ReadOnlyMemory<float>.Empty;
@@ -67,7 +74,7 @@ public partial class RippleLayer : CompositeDrawable
             bass += amplitudes.Span[i];
         bass /= 8f;
 
-        if (bass > 0.30f && gameTime - lastRippleTime > 240)
+        if (bass > rippleThreshold && gameTime - lastRippleTime > rippleCooldown)
         {
             lastRippleTime = gameTime;
 

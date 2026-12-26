@@ -8,8 +8,8 @@ using osuTK.Graphics;
 namespace osaki.Game.Gameplay;
 
 /// <summary>
-/// Hit particles, burst shockwaves and echo cascades. Purely visual;
-/// disabled or reduced by the reduced-effects setting.
+/// Hit particles, burst shockwaves, arc flashes and echo cascades. Purely visual;
+/// intensity is governed by the active visual preset and reduced-effects setting.
 /// </summary>
 public partial class ParticleLayer : CompositeDrawable
 {
@@ -21,7 +21,6 @@ public partial class ParticleLayer : CompositeDrawable
         public double BirthTime { get; init; }
         public double Lifetime { get; init; }
         public float StartSize { get; init; }
-        public Color4 Colour { get; init; }
     }
 
     private sealed class Shockwave
@@ -33,11 +32,25 @@ public partial class ParticleLayer : CompositeDrawable
         public double Lifetime { get; init; }
     }
 
+    private sealed class ArcFlash
+    {
+        public required CircularProgress Arc { get; init; }
+        public double BirthTime { get; init; }
+        public float Radius { get; init; }
+        public double Lifetime { get; init; }
+    }
+
     private readonly List<Particle> particles = new List<Particle>();
     private readonly List<Shockwave> shockwaves = new List<Shockwave>();
+    private readonly List<ArcFlash> arcFlashes = new List<ArcFlash>();
     private readonly Random random = new Random(20261222);
 
-    private bool reducedEffects;
+    private float particleScale = 1f;
+    private bool arcFlashesEnabled = true;
+
+    /// <summary>Live effect counts for the diagnostic overlay.</summary>
+    public int ParticleCount => particles.Count;
+    public int EffectCount => particles.Count + shockwaves.Count + arcFlashes.Count;
 
     public ParticleLayer()
     {
@@ -46,13 +59,16 @@ public partial class ParticleLayer : CompositeDrawable
         Size = new Vector2(0);
     }
 
-    public void SetReducedEffects(bool reduced) => reducedEffects = reduced;
+    public void ApplySettings(VisualEffectSettings settings)
+    {
+        particleScale = settings.ParticleScale;
+        arcFlashesEnabled = settings.ArcFlashesEnabled;
+    }
 
     /// <summary>Spawn a burst of particles at an offset from the playfield centre.</summary>
     public void SpawnHit(Vector2 offset, Color4 colour, double gameTime, int count = 8, float speed = 130f)
     {
-        if (reducedEffects)
-            count = Math.Min(count, 3);
+        count = Math.Max(1, (int)(count * particleScale));
 
         for (int i = 0; i < count; i++)
         {
@@ -69,8 +85,7 @@ public partial class ParticleLayer : CompositeDrawable
                 Velocity = Core.Angular.ToVector(angle, magnitude),
                 BirthTime = gameTime,
                 Lifetime = 280 + random.NextDouble() * 260,
-                StartSize = 2 + (float)random.NextDouble() * 2.5f,
-                Colour = colour
+                StartSize = 2 + (float)random.NextDouble() * 2.5f
             });
         }
     }
@@ -78,7 +93,7 @@ public partial class ParticleLayer : CompositeDrawable
     /// <summary>Spawn an expanding ring shockwave (used for Burst notes and combo milestones).</summary>
     public void SpawnShockwave(float startRadius, Color4 colour, double gameTime, float growth = 0.12f, double lifetime = 420)
     {
-        if (reducedEffects)
+        if (particleScale <= 0.5f)
             return;
 
         var ring = ArcHelper.Ring(startRadius, 3, colour);
@@ -92,6 +107,28 @@ public partial class ParticleLayer : CompositeDrawable
             StartRadius = startRadius,
             Growth = growth,
             Lifetime = lifetime
+        });
+    }
+
+    /// <summary>
+    /// Spawn a short arc flash at a note's angle on the judgement ring — the primary
+    /// impact feedback for a hit. Short and responsive, never obscure notes.
+    /// </summary>
+    public void SpawnArcFlash(float angle, float radius, Color4 colour, double gameTime)
+    {
+        if (!arcFlashesEnabled)
+            return;
+
+        var arc = ArcHelper.Arc(radius, 5, angle - 14, 28, colour, roundedCaps: true);
+        arc.Alpha = 0.9f;
+        AddInternal(arc);
+
+        arcFlashes.Add(new ArcFlash
+        {
+            Arc = arc,
+            BirthTime = gameTime,
+            Radius = radius,
+            Lifetime = 260
         });
     }
 
@@ -136,6 +173,26 @@ public partial class ParticleLayer : CompositeDrawable
             s.Ring.Size = new Vector2(outer * 2);
             s.Ring.InnerRadius = Math.Clamp(3f / outer, 0.001f, 1f);
             s.Ring.Alpha = 0.5f * (1f - age / (float)s.Lifetime);
+        }
+
+        for (int i = arcFlashes.Count - 1; i >= 0; i--)
+        {
+            var f = arcFlashes[i];
+            float age = (float)(gameTime - f.BirthTime);
+
+            if (age > f.Lifetime)
+            {
+                arcFlashes.RemoveAt(i);
+                f.Arc.RemoveAndDisposeImmediately();
+                continue;
+            }
+
+            // Expand slightly outward while fading — a concise impact ripple.
+            float radius = f.Radius + age * 0.02f;
+            float outer = radius + 2.5f;
+            f.Arc.Size = new Vector2(outer * 2);
+            f.Arc.InnerRadius = Math.Clamp(5f / outer, 0.001f, 1f);
+            f.Arc.Alpha = 0.9f * (1f - age / (float)f.Lifetime);
         }
     }
 }

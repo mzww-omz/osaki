@@ -11,12 +11,13 @@ namespace osaki.Game.Gameplay;
 
 /// <summary>
 /// The visual representation of a single chart event. Each note type is distinguished
-/// by geometry and animation, not only colour:
-///  - Pulse:  filled dot travelling outward.
-///  - Stream: smaller dot with an inward trailing dot.
-///  - Ribbon: arc segment on the judgement ring with a head marker travelling its trajectory.
+/// by geometry, motion and behaviour, not only colour:
+///  - Pulse:  filled dot travelling outward, with a spawn fade and a short impact pop.
+///  - Stream: smaller dot with a two-segment comet tail; grouped runs read as a flow.
+///  - Ribbon: luminous arc on the ring with a travelling head; the arc tints live with
+///            tracking coverage (cyan on track, amber drifting, red off track).
 ///  - Burst:  rotated diamond with an outer ring, scaled by strength.
-///  - Spin:   orbiting chevrons around the ring.
+///  - Spin:   orbiting chevrons whose direction follows the paddle, plus a progress arc.
 ///  - Echo:   dot with a concentric ring; chain secondaries are smaller dots.
 /// </summary>
 public partial class NoteDrawable : CompositeDrawable
@@ -27,9 +28,11 @@ public partial class NoteDrawable : CompositeDrawable
     private readonly Container body;
     private readonly Drawable mainVisual = null!;
     private readonly Drawable? trailDot;
+    private readonly Drawable? trailDotFar;
     private readonly CircularProgress? ribbonArc;
     private readonly Drawable? headMarker;
     private readonly Container? spinOrbit;
+    private readonly CircularProgress? spinProgressArc;
 
     private double gameTime;
     private float ringRadius;
@@ -60,9 +63,15 @@ public partial class NoteDrawable : CompositeDrawable
             case NoteType.Stream:
                 mainVisual = ArcHelper.Disc(6, OsakiColours.Stream);
                 body.Add(mainVisual);
-                trailDot = ArcHelper.Disc(3, OsakiColours.Stream);
-                trailDot.Alpha = 0.5f;
+
+                // Two-segment comet tail pointing inward (notes travel outward).
+                trailDot = ArcHelper.Disc(3.5f, OsakiColours.Stream);
+                trailDot.Alpha = 0.55f;
                 body.Add(trailDot);
+
+                trailDotFar = ArcHelper.Disc(2f, OsakiColours.Stream);
+                trailDotFar.Alpha = 0.28f;
+                body.Add(trailDotFar);
                 break;
 
             case NoteType.Burst:
@@ -124,6 +133,13 @@ public partial class NoteDrawable : CompositeDrawable
                 }
 
                 AddInternal(spinOrbit);
+
+                // Completion progress arc, drawn just inside the judgement ring.
+                spinProgressArc = ArcHelper.Arc(100, 4, -90, 360, OsakiColours.Spin, roundedCaps: true);
+                spinProgressArc.Alpha = 0.8f;
+                spinProgressArc.Progress = 0;
+                AddInternal(spinProgressArc);
+
                 mainVisual = spinOrbit;
                 break;
             }
@@ -134,7 +150,7 @@ public partial class NoteDrawable : CompositeDrawable
     /// Recompute geometry for the current audio time. Called every frame by the playfield.
     /// Positions are offsets from the playfield centre (this drawable is centre-anchored).
     /// </summary>
-    public void UpdateGeometry(double time, float judgementRingRadius, float approach)
+    public void UpdateGeometry(double time, float judgementRingRadius, float approach, float paddleAngle, float spinProgress, float spinDirection)
     {
         gameTime = time;
         ringRadius = judgementRingRadius;
@@ -142,11 +158,11 @@ public partial class NoteDrawable : CompositeDrawable
         switch (Event.Type)
         {
             case NoteType.Ribbon:
-                update_ribbon(approach);
+                update_ribbon(approach, paddleAngle);
                 break;
 
             case NoteType.Spin:
-                update_spin();
+                update_spin(spinProgress, spinDirection);
                 break;
 
             default:
@@ -168,13 +184,27 @@ public partial class NoteDrawable : CompositeDrawable
         Position = Angular.ToVector(Event.Angle, radius);
 
         if (trailDot != null)
-            trailDot.Position = -Angular.ToVector(Event.Angle, 14);
+            trailDot.Position = -Angular.ToVector(Event.Angle, 13);
+        if (trailDotFar != null)
+            trailDotFar.Position = -Angular.ToVector(Event.Angle, 22);
 
-        if (gameTime > Event.Time && !judgementApplied)
-            Alpha = Math.Clamp(1f - (float)(gameTime - Event.Time) / 300f, 0f, 1f);
+        if (judgementApplied)
+            return;
+
+        // Spawn fade + scale-in over the first 150ms of the approach: continuous motion
+        // instead of notes popping into existence.
+        float spawnFade = Math.Clamp((float)(gameTime - spawnTime) / 150f, 0f, 1f);
+        if (spawnFade < 1f)
+            body.Scale = new Vector2(0.6f + 0.4f * spawnFade);
+
+        float alpha = spawnFade;
+        if (gameTime > Event.Time)
+            alpha = Math.Min(alpha, Math.Clamp(1f - (float)(gameTime - Event.Time) / 300f, 0f, 1f));
+
+        Alpha = alpha;
     }
 
-    private void update_ribbon(float approach)
+    private void update_ribbon(float approach, float paddleAngle)
     {
         Position = Vector2.Zero;
 
@@ -191,23 +221,35 @@ public partial class NoteDrawable : CompositeDrawable
             ? Math.Clamp((float)(gameTime - appearTime) / 300f, 0f, 1f)
             : 1f;
 
+        float progress = Event.Duration > 0 ? Math.Clamp((float)((gameTime - Event.Time) / Event.Duration), 0f, 1f) : 1f;
+        float ribbonAngle = Angular.Lerp(Event.Angle, Event.EndAngle, progress);
+
         if (ribbonArc != null)
         {
             float outer = ringRadius + 2.5f;
             ribbonArc.Size = new Vector2(outer * 2);
             ribbonArc.InnerRadius = Math.Clamp(5f / outer, 0.001f, 1f);
+
+            // Live tracking tint: the ribbon reacts to how well the paddle is following it.
+            if (gameTime >= Event.Time && gameTime <= Event.Time + Event.Duration && !judgementApplied)
+            {
+                float error = Angular.Distance(paddleAngle, ribbonAngle);
+                const float tolerance = 22f; // visual only; judgement uses the preset tolerance
+                ribbonArc.Colour = error <= tolerance * 0.5f ? OsakiColours.Perfect
+                    : error <= tolerance ? OsakiColours.Good
+                    : OsakiColours.Miss;
+                ribbonArc.Alpha = error <= tolerance ? 0.85f : 0.4f;
+            }
         }
 
         if (headMarker != null)
         {
-            float progress = Event.Duration > 0 ? Math.Clamp((float)((gameTime - Event.Time) / Event.Duration), 0f, 1f) : 1f;
-            float angle = Angular.Lerp(Event.Angle, Event.EndAngle, progress);
-            headMarker.Position = Angular.ToVector(angle, ringRadius);
+            headMarker.Position = Angular.ToVector(ribbonAngle, ringRadius);
             headMarker.Alpha = gameTime >= Event.Time - 100 && gameTime <= Event.Time + Event.Duration + 100 ? 1f : 0.35f;
         }
     }
 
-    private void update_spin()
+    private void update_spin(float spinProgress, float spinDirection)
     {
         Position = Vector2.Zero;
 
@@ -224,8 +266,8 @@ public partial class NoteDrawable : CompositeDrawable
 
         if (spinOrbit != null)
         {
-            // The orbit container rotates around the playfield centre; chevrons stay tangential.
-            spinOrbit.Rotation = (float)(gameTime - Event.Time) * 0.12f;
+            // Chevrons orbit in the direction the paddle is actually moving.
+            spinOrbit.Rotation = spinDirection * (float)(gameTime - Event.Time) * 0.12f;
 
             for (int i = 0; i < spinOrbit.Children.Count; i++)
             {
@@ -234,6 +276,15 @@ public partial class NoteDrawable : CompositeDrawable
                 chevron.Position = Angular.ToVector(baseAngle, ringRadius);
                 chevron.Rotation = baseAngle + 90;
             }
+        }
+
+        if (spinProgressArc != null)
+        {
+            float outer = ringRadius - 6f;
+            spinProgressArc.Size = new Vector2(outer * 2);
+            spinProgressArc.InnerRadius = Math.Clamp(4f / outer, 0.001f, 1f);
+            spinProgressArc.Progress = Math.Clamp(spinProgress, 0.001f, 1f);
+            spinProgressArc.Alpha = gameTime >= Event.Time - 200 && gameTime <= Event.Time + Event.Duration + 200 ? 0.8f : 0f;
         }
     }
 
@@ -257,12 +308,16 @@ public partial class NoteDrawable : CompositeDrawable
         }
         else
         {
+            // Short, responsive impact pop.
             body.ScaleTo(1.35f, 90, Easing.OutQuad).Then().ScaleTo(1f, 120);
             this.FadeOut(180);
         }
 
         if (ribbonArc != null)
             ribbonArc.FadeColour(flash, 100).FadeOut(300);
+
+        if (spinProgressArc != null)
+            spinProgressArc.FadeColour(flash, 100).FadeOut(300);
 
         ExpiresAt = Math.Min(ExpiresAt, gameTime + 600);
     }

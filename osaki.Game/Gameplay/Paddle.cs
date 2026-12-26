@@ -22,7 +22,7 @@ public partial class Paddle : CompositeDrawable
 
     private readonly float halfWidth;
     private float ringRadius = 100;
-    private bool reducedEffects;
+    private bool trailEnabled = true;
 
     /// <summary>Current paddle centre angle in degrees (clockwise from +X).</summary>
     public float Angle { get; set; }
@@ -46,7 +46,7 @@ public partial class Paddle : CompositeDrawable
         }
     }
 
-    public void SetReducedEffects(bool reduced) => reducedEffects = reduced;
+    public void ApplySettings(VisualEffectSettings settings) => trailEnabled = settings.PaddleTrailEnabled;
 
     public void UpdateGeometry(double gameTime, float judgementRingRadius)
     {
@@ -68,7 +68,7 @@ public partial class Paddle : CompositeDrawable
         {
             var trailArc = trailArcs[i];
 
-            if (reducedEffects || samples.Length < 2)
+            if (!trailEnabled || samples.Length < 2)
             {
                 trailArc.Alpha = 0;
                 continue;

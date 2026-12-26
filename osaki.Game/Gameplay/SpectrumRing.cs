@@ -21,7 +21,8 @@ public partial class SpectrumRing : CompositeDrawable
 
     private Track? track;
     private float radius = 100;
-    private bool reducedEffects;
+    private int activeBarCount = bar_count;
+    private float heightScale = 1f;
 
     public SpectrumRing()
     {
@@ -45,7 +46,11 @@ public partial class SpectrumRing : CompositeDrawable
 
     public void SetTrack(Track? value) => track = value;
 
-    public void SetReducedEffects(bool reduced) => reducedEffects = reduced;
+    public void ApplySettings(VisualEffectSettings settings)
+    {
+        activeBarCount = Math.Clamp(settings.SpectrumBars, 8, bar_count);
+        heightScale = settings.SpectrumHeightScale;
+    }
 
     public void UpdateGeometry(double gameTime, float spectrumRadius)
     {
@@ -54,7 +59,7 @@ public partial class SpectrumRing : CompositeDrawable
         ReadOnlyMemory<float> amplitudes = track?.CurrentAmplitudes.FrequencyAmplitudes ?? ReadOnlyMemory<float>.Empty;
         bool hasAudio = amplitudes.Length >= bar_count;
 
-        int activeBars = reducedEffects ? bar_count / 2 : bar_count;
+        int activeBars = activeBarCount;
 
         for (int i = 0; i < bar_count; i++)
         {
@@ -85,7 +90,7 @@ public partial class SpectrumRing : CompositeDrawable
                 ? smoothed[i] + (target - smoothed[i]) * 0.5f
                 : smoothed[i] + (target - smoothed[i]) * 0.12f;
 
-            float height = 4 + smoothed[i] * (reducedEffects ? 18f : 34f);
+            float height = 4 + smoothed[i] * 34f * heightScale;
             float angle = i * 360f / activeBars;
 
             bar.Alpha = 0.25f + smoothed[i] * 0.6f;

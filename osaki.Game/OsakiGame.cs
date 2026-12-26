@@ -143,8 +143,8 @@ public partial class OsakiGame : FrameworkGame
         Scheduler.AddDelayed(() => take_screenshot(shotsDir, "04-gameplay-early"), 9000);
         Scheduler.AddDelayed(() => take_screenshot(shotsDir, "05-gameplay-mid"), 13000);
         Scheduler.AddDelayed(() => take_screenshot(shotsDir, "06-gameplay-late"), 16500);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "07-results"), 25500);
-        Scheduler.AddDelayed(() => Host.Exit(), 28000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "07-results"), 26500);
+        Scheduler.AddDelayed(() => Host.Exit(), 29000);
     }
 
     private async void take_screenshot(string shotsDir, string name)

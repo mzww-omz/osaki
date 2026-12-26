@@ -6,7 +6,6 @@ using osu.Framework.Audio.Track;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.UserInterface;
-using osu.Framework.Input;
 using osuTK;
 using osuTK.Input;
 
@@ -19,7 +18,8 @@ namespace osaki.Game.Gameplay;
 ///
 /// Input: absolute mouse angle relative to the playfield centre, or keyboard rotation
 /// (Left/Right or A/D) integrated frame-rate-independently. Angular wrapping at 0/360
-/// is handled by <see cref="Angular"/>.
+/// is handled by <see cref="Angular"/>. Judgement state is never smoothed — visual
+/// smoothing is independent of the actual judgement.
 /// </summary>
 public partial class CircularPlayfield : CompositeDrawable
 {
@@ -38,12 +38,17 @@ public partial class CircularPlayfield : CompositeDrawable
 
     private readonly List<(OsakiEvent Event, bool IsChain)> spawnList;
     private readonly Dictionary<OsakiEvent, NoteDrawable> activeNotes = new Dictionary<OsakiEvent, NoteDrawable>();
+    private readonly Dictionary<OsakiEvent, float> spinTravels = new Dictionary<OsakiEvent, float>();
     private int spawnIndex;
 
     private float ringRadius = 100;
-    private bool reducedEffects;
-    private bool reducedFlashing;
+    private float lastPaddleAngle;
+    private float spinDirection = 1f;
+    private bool settling;
     private double glowUntil;
+    private float beatFlashAlpha = 0.28f;
+
+    private VisualEffectSettings effectSettings;
 
     /// <summary>Current paddle centre angle in degrees.</summary>
     public float PaddleAngle => paddle.Angle;
@@ -52,6 +57,12 @@ public partial class CircularPlayfield : CompositeDrawable
 
     /// <summary>When enabled, the paddle automatically tracks upcoming notes (demo/testing harness).</summary>
     public bool Autopilot { get; set; }
+
+    /// <summary>Live counts and state for the diagnostic overlay.</summary>
+    public int ActiveNoteCount => activeNotes.Count;
+    public int ParticleCount => particles.ParticleCount;
+    public int EffectCount => particles.EffectCount + ripples.RippleCount;
+    public string PresetName => preset.Name;
 
     [Resolved]
     private OsakiConfigManager config { get; set; } = null!;
@@ -118,30 +129,29 @@ public partial class CircularPlayfield : CompositeDrawable
     protected override void LoadComplete()
     {
         base.LoadComplete();
+        apply_visual_settings();
 
-        reducedEffects = config.Get<bool>(OsakiSetting.ReducedEffects);
-        reducedFlashing = config.Get<bool>(OsakiSetting.ReducedFlashing);
+        config.GetBindable<bool>(OsakiSetting.ReducedEffects).ValueChanged += _ => apply_visual_settings();
+        config.GetBindable<bool>(OsakiSetting.ReducedFlashing).ValueChanged += _ => apply_visual_settings();
+        config.GetBindable<string>(OsakiSetting.VisualPreset).ValueChanged += _ => apply_visual_settings();
+    }
 
-        spectrum.SetReducedEffects(reducedEffects);
-        ripples.SetReducedEffects(reducedEffects);
-        ripples.SetReducedFlashing(reducedFlashing);
-        particles.SetReducedEffects(reducedEffects);
-        paddle.SetReducedEffects(reducedEffects);
+    private void apply_visual_settings()
+    {
+        var presetValue = Enum.TryParse<VisualPreset>(config.Get<string>(OsakiSetting.VisualPreset), out var parsed)
+            ? parsed
+            : VisualPreset.Reactive;
 
-        config.GetBindable<bool>(OsakiSetting.ReducedEffects).ValueChanged += e =>
-        {
-            reducedEffects = e.NewValue;
-            spectrum.SetReducedEffects(reducedEffects);
-            ripples.SetReducedEffects(reducedEffects);
-            particles.SetReducedEffects(reducedEffects);
-            paddle.SetReducedEffects(reducedEffects);
-        };
+        effectSettings = VisualPresets.For(
+            presetValue,
+            config.Get<bool>(OsakiSetting.ReducedEffects),
+            config.Get<bool>(OsakiSetting.ReducedFlashing));
 
-        config.GetBindable<bool>(OsakiSetting.ReducedFlashing).ValueChanged += e =>
-        {
-            reducedFlashing = e.NewValue;
-            ripples.SetReducedFlashing(reducedFlashing);
-        };
+        beatFlashAlpha = effectSettings.BeatFlashAlpha;
+        spectrum.ApplySettings(effectSettings);
+        ripples.ApplySettings(effectSettings);
+        particles.ApplySettings(effectSettings);
+        paddle.ApplySettings(effectSettings);
     }
 
     public void SetTrack(Track? track)
@@ -165,6 +175,7 @@ public partial class CircularPlayfield : CompositeDrawable
         else if (!VisualizerMode)
             update_input();
 
+        update_spin_travel(gameTime);
         update_notes(gameTime);
 
         paddle.UpdateGeometry(gameTime, ringRadius);
@@ -172,6 +183,8 @@ public partial class CircularPlayfield : CompositeDrawable
         spectrum.UpdateGeometry(gameTime, ringRadius * 1.16f);
         ripples.UpdateGeometry(gameTime, ringRadius, chart.BeatTimes);
         particles.UpdateGeometry(gameTime, (float)Time.Elapsed);
+
+        lastPaddleAngle = paddle.Angle;
 
         if (glowUntil > 0 && gameTime > glowUntil)
         {
@@ -228,9 +241,23 @@ public partial class CircularPlayfield : CompositeDrawable
 
     private void update_autopilot(double gameTime)
     {
-        // Perfect-play harness: track the angle of the next judgeable event.
+        // Perfect-play harness: track the next judgeable event, follow ribbons along
+        // their trajectory and rotate through spins.
         foreach (var (ev, _) in spawnList)
         {
+            if (ev.Type == NoteType.Ribbon && gameTime >= ev.Time && gameTime <= ev.Time + ev.Duration)
+            {
+                float progress = ev.Duration > 0 ? (float)(gameTime - ev.Time) / (float)ev.Duration : 1f;
+                paddle.Angle = Angular.Lerp(ev.Angle, ev.EndAngle, Math.Clamp(progress, 0f, 1f));
+                return;
+            }
+
+            if (ev.Type == NoteType.Spin && gameTime >= ev.Time - 100 && gameTime <= ev.Time + ev.Duration)
+            {
+                paddle.Angle = Angular.Wrap360(paddle.Angle + 6f);
+                return;
+            }
+
             double judgeTime = ev.Type is NoteType.Ribbon or NoteType.Spin ? ev.Time + ev.Duration * 0.5 : ev.Time;
             if (judgeTime >= gameTime - 50)
             {
@@ -240,26 +267,57 @@ public partial class CircularPlayfield : CompositeDrawable
         }
     }
 
+    /// <summary>Accumulate paddle rotation during active spins for the live progress arc.</summary>
+    private void update_spin_travel(double gameTime)
+    {
+        float movement = Angular.Delta(lastPaddleAngle, paddle.Angle);
+        if (MathF.Abs(movement) > 0.01f)
+            spinDirection = MathF.Sign(movement);
+
+        foreach (var pair in activeNotes.ToArray())
+        {
+            var ev = pair.Key;
+            if (ev.Type != NoteType.Spin)
+                continue;
+
+            if (gameTime < ev.Time || gameTime > ev.Time + ev.Duration)
+                continue;
+
+            spinTravels.TryGetValue(ev, out float travel);
+            spinTravels[ev] = travel + MathF.Abs(movement);
+        }
+    }
+
     private void update_notes(double gameTime)
     {
         float approach = preset.ApproachDuration;
 
-        while (spawnIndex < spawnList.Count && spawnList[spawnIndex].Event.Time - approach <= gameTime)
+        if (!settling)
         {
-            var (ev, isChain) = spawnList[spawnIndex++];
-            var note = new NoteDrawable(ev, approach, isChain);
-            activeNotes[ev] = note;
-            noteLayer.Add(note);
+            while (spawnIndex < spawnList.Count && spawnList[spawnIndex].Event.Time - approach <= gameTime)
+            {
+                var (ev, isChain) = spawnList[spawnIndex++];
+                var note = new NoteDrawable(ev, approach, isChain);
+                activeNotes[ev] = note;
+                noteLayer.Add(note);
+            }
         }
 
         foreach (var pair in activeNotes.ToArray())
         {
             var note = pair.Value;
-            note.UpdateGeometry(gameTime, ringRadius, approach);
+            var ev = pair.Key;
+
+            spinTravels.TryGetValue(ev, out float travel);
+            float required = 360f * preset.SpinTurnsRequired;
+            float progress = required > 0 ? Math.Clamp(travel / required, 0f, 1f) : 0f;
+
+            note.UpdateGeometry(gameTime, ringRadius, approach, paddle.Angle, progress, spinDirection);
 
             if (note.Expired(gameTime))
             {
                 activeNotes.Remove(pair.Key);
+                spinTravels.Remove(pair.Key);
                 note.RemoveAndDisposeImmediately();
             }
         }
@@ -287,10 +345,16 @@ public partial class CircularPlayfield : CompositeDrawable
         if (judged.Judgement != Judgement.Miss)
         {
             Vector2 offset = Angular.ToVector(judged.Event.Angle, ringRadius);
+
+            // Concise impact flash at the judgement point plus particles.
+            particles.SpawnArcFlash(judged.Event.Angle, ringRadius, colour, gameTime);
             particles.SpawnHit(offset, colour, gameTime, count: judged.Event.Type == NoteType.Burst ? 16 : 8);
 
             if (judged.Event.Type == NoteType.Burst)
+            {
                 particles.SpawnShockwave(ringRadius * 0.9f, OsakiColours.Burst, gameTime, growth: 0.25f);
+                flash_ring(0.45f);
+            }
 
             if (judged.IsChainElement)
                 particles.SpawnHit(offset, OsakiColours.Echo, gameTime, count: 5, speed: 90f);
@@ -317,10 +381,38 @@ public partial class CircularPlayfield : CompositeDrawable
         judgementText.Text = string.Empty;
     }
 
+    /// <summary>
+    /// Begin the gameplay-to-results settle: stop spawning, fade remaining notes and
+    /// let particles die out naturally before the results screen takes over.
+    /// </summary>
+    public void Settle()
+    {
+        settling = true;
+        spawnIndex = spawnList.Count;
+
+        foreach (var note in activeNotes.Values)
+            note.FadeOut(500);
+
+        ClearCentreHud();
+        paddle.FadeOut(400);
+    }
+
+    /// <summary>Info about the next upcoming event, for the diagnostic overlay.</summary>
+    public (float Angle, NoteType Type, double Time)? NextEventInfo(double gameTime)
+    {
+        foreach (var (ev, _) in spawnList)
+        {
+            if (ev.Time + ev.Duration >= gameTime - 100)
+                return (ev.Angle, ev.Type, ev.Time);
+        }
+
+        return null;
+    }
+
     private void on_beat()
     {
-        if (!reducedFlashing)
-            flash_ring(0.28f);
+        if (beatFlashAlpha > 0)
+            flash_ring(beatFlashAlpha);
     }
 
     private void flash_ring(float alpha)

@@ -5,7 +5,11 @@ using osaki.Game.UI;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Sprites;
+using osu.Framework.Graphics.Textures;
 using osu.Framework.Graphics.UserInterface;
+using osu.Framework.IO.Stores;
+using osu.Framework.Platform;
 using osu.Framework.Screens;
 using osuTK;
 using osuTK.Graphics;
@@ -28,6 +32,14 @@ public partial class ResultsScreen : OsakiScreen
 
     [Resolved]
     private OsakiSession session { get; set; } = null!;
+
+    [Resolved]
+    private OsakiBeatmapLibrary library { get; set; } = null!;
+
+    [Resolved]
+    private GameHost host { get; set; } = null!;
+
+    private TextureStore? artworkTextures;
 
     private readonly Container ringContainer = new Container
     {
@@ -55,6 +67,26 @@ public partial class ResultsScreen : OsakiScreen
 
         float side = Math.Min(DrawWidth, DrawHeight);
         float radius = side * 0.25f;
+
+        // 0. Locally imported beatmap artwork where available, with a restrained
+        //    geometric fallback. Artwork is heavily dimmed so statistics stay readable.
+        add_artwork(side);
+        add_background_animation(side);
+
+        // Song header.
+        AddInternal(new FillFlowContainer
+        {
+            Direction = FillDirection.Vertical,
+            AutoSizeAxes = Axes.Both,
+            Anchor = Anchor.TopCentre,
+            Origin = Anchor.TopCentre,
+            Position = new Vector2(0, 28),
+            Children = new Drawable[]
+            {
+                new OsakiSpriteText(20, OsakiColours.Text, centred: true) { Text = chart.Title, Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre },
+                new OsakiSpriteText(14, OsakiColours.TextDim, centred: true) { Text = $"{chart.Artist}  •  {chart.DifficultyName}  •  {preset.Name}", Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre }
+            }
+        });
 
         // 1. The playfield ring, carried over from gameplay.
         var baseRing = ArcHelper.Ring(radius, 2, OsakiColours.Ring);
@@ -158,6 +190,66 @@ public partial class ResultsScreen : OsakiScreen
 
         AddInternal(buttons);
         Scheduler.AddDelayed(() => buttons.FadeIn(400), 2600);
+    }
+
+    private void add_artwork(float side)
+    {
+        string? artworkPath = beatmap.BackgroundPath;
+        if (artworkPath == null)
+            return;
+
+        try
+        {
+            var store = new StorageBackedResourceStore(library.GetBeatmapStorage(beatmap));
+            artworkTextures = new TextureStore(host.Renderer, host.CreateTextureLoaderStore(store));
+
+            var texture = artworkTextures.Get(beatmap.Data.BackgroundFile);
+            if (texture == null)
+                return;
+
+            AddInternal(new Sprite
+            {
+                RelativeSizeAxes = Axes.Both,
+                Texture = texture,
+                Alpha = 0.16f,
+                FillMode = FillMode.Fill
+            });
+
+            // Dark scrim keeps the composition readable over any artwork.
+            AddInternal(new osu.Framework.Graphics.Shapes.Box
+            {
+                RelativeSizeAxes = Axes.Both,
+                Colour = OsakiColours.Background,
+                Alpha = 0.55f
+            });
+        }
+        catch
+        {
+            artworkTextures?.Dispose();
+            artworkTextures = null;
+        }
+    }
+
+    /// <summary>Restrained geometric background: a slow counter-rotating faint ring.</summary>
+    private void add_background_animation(float side)
+    {
+        var outerRing = ArcHelper.Ring(side * 0.42f, 1, OsakiColours.Ring);
+        outerRing.Alpha = 0.35f;
+        AddInternal(outerRing);
+
+        var dashedRing = ArcHelper.Arc(side * 0.47f, 1, 0, 340, OsakiColours.RingBright);
+        dashedRing.Alpha = 0.22f;
+        AddInternal(dashedRing);
+
+        // Continuous slow motion instead of a static backdrop.
+        dashedRing.RotateTo(360, 60000, Easing.None).Loop();
+        outerRing.RotateTo(-360, 90000, Easing.None).Loop();
+    }
+
+    protected override void Dispose(bool isDisposing)
+    {
+        base.Dispose(isDisposing);
+        artworkTextures?.Dispose();
     }
 
     private static OsakiSpriteText stat_text(string text, float size, Color4 colour) => new OsakiSpriteText(size, colour, centred: true)

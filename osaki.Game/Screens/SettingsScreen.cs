@@ -58,6 +58,20 @@ public partial class SettingsScreen : OsakiScreen
                     Current = config.GetBindable<bool>(OsakiSetting.ReducedFlashing)
                 },
 
+                new OsakiSpriteText(16, OsakiColours.TextDim) { Text = "Visual preset", Margin = new MarginPadding { Top = 10 } },
+                new FillFlowContainer
+                {
+                    Direction = FillDirection.Horizontal,
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Spacing = new Vector2(10, 0),
+                    Children = Enum.GetValues<VisualPreset>().Select(v => new OsakiButton(v.ToString(), () => config.SetValue(OsakiSetting.VisualPreset, v.ToString()), 120)
+                    {
+                        Anchor = Anchor.TopLeft,
+                        Origin = Anchor.TopLeft
+                    }).ToArray()
+                },
+
                 new OsakiSpriteText(16, OsakiColours.TextDim) { Text = "Preferred difficulty", Margin = new MarginPadding { Top = 10 } },
                 new FillFlowContainer
                 {
