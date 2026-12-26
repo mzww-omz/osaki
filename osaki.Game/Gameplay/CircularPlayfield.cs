@@ -93,7 +93,7 @@ public partial class CircularPlayfield : CompositeDrawable
         comboText = new OsakiSpriteText(56, OsakiColours.Text, centred: true) { Text = string.Empty, Alpha = 0.9f };
         AddInternal(comboText);
 
-        judgementText = new OsakiSpriteText(20, OsakiColours.TextDim, centred: true)
+        judgementText = new OsakiSpriteText(20, OsakiColours.Text, centred: true)
         {
             Text = string.Empty,
             Position = new Vector2(0, 52)

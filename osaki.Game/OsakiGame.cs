@@ -17,6 +17,8 @@ public partial class OsakiGame : FrameworkGame
     private ScreenStack screenStack = null!;
     private OsakiBeatmapLibrary beatmaps = null!;
     private OsakiSession session = null!;
+    private PlayerScreen? demoPlayer;
+    private Core.Import.ImportedBeatmap? demoBeatmap;
 
     protected override Storage CreateStorage(GameHost host, Storage defaultStorage) => storage = defaultStorage;
     protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
@@ -75,6 +77,8 @@ public partial class OsakiGame : FrameworkGame
 
         string shotsDir = Environment.GetEnvironmentVariable("OSAKI_SHOTS") ?? Path.Combine(Environment.CurrentDirectory, "docs", "screenshots");
 
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "00-main-menu"), 600);
+
         Scheduler.AddDelayed(() =>
         {
             try
@@ -88,8 +92,8 @@ public partial class OsakiGame : FrameworkGame
                 string osuPath = Path.Combine(dir, "demo.osu");
                 File.WriteAllText(osuPath, DemoContent.GenerateDemoOsu());
 
-                var imported = beatmaps.Import(osuPath);
-                screenStack.Push(new PlayerScreen(imported, DifficultyPresets.Normal) { Autopilot = true });
+                demoBeatmap = beatmaps.Import(osuPath);
+                screenStack.Push(new SongSelectScreen());
             }
             catch (Exception e)
             {
@@ -97,20 +101,35 @@ public partial class OsakiGame : FrameworkGame
                 File.WriteAllText(Path.Combine(shotsDir, "demo-error.txt"), e.ToString());
                 Host.Exit();
             }
-        }, 800);
+        }, 900);
 
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "01-gameplay-early"), 4500);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "02-gameplay-mid"), 9000);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "03-results"), 18500);
-        Scheduler.AddDelayed(() => Host.Exit(), 21000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "01-song-select"), 2100);
+
+        Scheduler.AddDelayed(() =>
+        {
+            if (demoBeatmap == null)
+                return;
+
+            demoPlayer = new PlayerScreen(demoBeatmap, DifficultyPresets.Normal) { Autopilot = true };
+            screenStack.Push(demoPlayer);
+        }, 2700);
+
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "02-gameplay-early"), 6500);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "03-gameplay-mid"), 10500);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "04-gameplay-late"), 14000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "05-results"), 22500);
+        Scheduler.AddDelayed(() => Host.Exit(), 25000);
     }
 
     private async void take_screenshot(string shotsDir, string name)
     {
         try
         {
-            var image = await Host.TakeScreenshotAsync();
             Directory.CreateDirectory(shotsDir);
+            File.AppendAllText(Path.Combine(shotsDir, "diag.txt"),
+                $"{name} screen={screenStack.CurrentScreen?.GetType().Name} player={demoPlayer?.DiagnosticInfo ?? "-"}\n");
+
+            var image = await Host.TakeScreenshotAsync();
             image.SaveAsPng(Path.Combine(shotsDir, name + ".png"));
         }
         catch (Exception e)

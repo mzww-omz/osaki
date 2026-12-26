@@ -35,7 +35,6 @@ public partial class SongSelectScreen : OsakiScreen
     public SongSelectScreen(bool visualizerMode = false)
     {
         this.visualizerMode = visualizerMode;
-        preset = DifficultyPresets.ByName(config.Get<string>(OsakiSetting.PreferredDifficulty));
 
         AddInternal(new GridContainer
         {
@@ -123,6 +122,7 @@ public partial class SongSelectScreen : OsakiScreen
     protected override void LoadComplete()
     {
         base.LoadComplete();
+        preset = DifficultyPresets.ByName(config.Get<string>(OsakiSetting.PreferredDifficulty));
         searchBox.OnCommit += (sender, _) =>
         {
             searchTerm = sender.Current.Value;

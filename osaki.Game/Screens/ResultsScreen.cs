@@ -33,7 +33,8 @@ public partial class ResultsScreen : OsakiScreen
     {
         Anchor = Anchor.Centre,
         Origin = Anchor.Centre,
-        Size = new Vector2(0)
+        Size = new Vector2(0),
+        Position = new Vector2(0, -50)
     };
 
     public ResultsScreen(ImportedBeatmap beatmap, OsakiChart chart, DifficultyPreset preset, PlayResult result, bool isNewBest, ScoreEntry? best)
@@ -53,7 +54,7 @@ public partial class ResultsScreen : OsakiScreen
         base.LoadComplete();
 
         float side = Math.Min(DrawWidth, DrawHeight);
-        float radius = side * 0.30f;
+        float radius = side * 0.25f;
 
         // 1. The playfield ring, carried over from gameplay.
         var baseRing = ArcHelper.Ring(radius, 2, OsakiColours.Ring);
@@ -110,8 +111,8 @@ public partial class ResultsScreen : OsakiScreen
             Direction = FillDirection.Vertical,
             AutoSizeAxes = Axes.Both,
             Anchor = Anchor.Centre,
-            Origin = Anchor.Centre,
-            Position = new Vector2(0, radius + 70),
+            Origin = Anchor.TopCentre,
+            Position = new Vector2(0, radius - 50 + 22),
             Spacing = new Vector2(0, 6),
             Children = new Drawable[]
             {
@@ -141,7 +142,7 @@ public partial class ResultsScreen : OsakiScreen
             AutoSizeAxes = Axes.Both,
             Anchor = Anchor.BottomCentre,
             Origin = Anchor.BottomCentre,
-            Position = new Vector2(0, -40),
+            Position = new Vector2(0, -24),
             Spacing = new Vector2(16, 0),
             Alpha = 0,
             Children = new Drawable[]

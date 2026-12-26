@@ -62,6 +62,10 @@ public partial class PlayerScreen : OsakiScreen
     /// <summary>Perfect-play harness used by the automated demo/screenshot run.</summary>
     public bool Autopilot { get; set; }
 
+    /// <summary>Diagnostic snapshot for the automated demo run.</summary>
+    public string DiagnosticInfo =>
+        $"{track.GetType().Name} time={track.CurrentTime:F0} len={track.Length:F0} chartEnd={chart.EndTime:F0} finished={finished} paused={paused} results={engine.Results.Count} score={score.Score}";
+
     public PlayerScreen(ImportedBeatmap beatmap, DifficultyPreset preset, bool visualizerMode = false)
     {
         this.beatmap = beatmap;
