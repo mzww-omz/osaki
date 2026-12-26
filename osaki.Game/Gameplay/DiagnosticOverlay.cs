@@ -11,17 +11,27 @@ namespace osaki.Game.Gameplay;
 /// performance, clock synchronization, paddle/note angles, judgement error, effect
 /// counts and the active difficulty preset. Purely observational — never affects
 /// gameplay or judgement.
+///
+/// Note: framework SpriteText does not break lines on '\n', so lines are separate
+/// text drawables in a vertical flow.
 /// </summary>
 public partial class DiagnosticOverlay : CompositeDrawable
 {
-    private readonly OsakiSpriteText text;
+    private readonly FillFlowContainer lines;
 
     public DiagnosticOverlay()
     {
         RelativeSizeAxes = Axes.Both;
         Alpha = 0;
 
-        var panel = new Container
+        lines = new FillFlowContainer
+        {
+            Direction = FillDirection.Vertical,
+            AutoSizeAxes = Axes.Both,
+            Spacing = new Vector2(0, 1)
+        };
+
+        AddInternal(new Container
         {
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
@@ -35,15 +45,14 @@ public partial class DiagnosticOverlay : CompositeDrawable
                     Colour = OsakiColours.Background,
                     Alpha = 0.82f
                 },
-                text = new OsakiSpriteText(13, OsakiColours.Text)
+                new Container
                 {
+                    AutoSizeAxes = Axes.Both,
                     Position = new Vector2(10, 8),
-                    Font = osu.Framework.Graphics.Sprites.FontUsage.Default.With(size: 13, fixedWidth: true)
+                    Child = lines
                 }
             }
-        };
-
-        AddInternal(panel);
+        });
     }
 
     public bool Visible { get; private set; }
@@ -60,5 +69,24 @@ public partial class DiagnosticOverlay : CompositeDrawable
         Alpha = visible ? 1f : 0f;
     }
 
-    public void SetText(string value) => text.Text = value;
+    public void SetText(string value)
+    {
+        var split = value.Split('\n');
+
+        // Reuse line drawables where possible.
+        while (lines.Count < split.Length)
+        {
+            lines.Add(new OsakiSpriteText(13, OsakiColours.Text)
+            {
+                Font = osu.Framework.Graphics.Sprites.FontUsage.Default.With(size: 13, fixedWidth: true)
+            });
+        }
+
+        for (int i = 0; i < lines.Count; i++)
+        {
+            lines[i].Alpha = i < split.Length ? 1 : 0;
+            if (i < split.Length)
+                ((OsakiSpriteText)lines[i]).Text = split[i];
+        }
+    }
 }

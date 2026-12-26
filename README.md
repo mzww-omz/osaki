@@ -43,6 +43,31 @@ for all four source rulesets, movement-budget enforcement, beatmap import (`.osu
 and audio-clock synchronisation logic. All fixtures are original synthetic files; no
 copyrighted songs, beatmaps or artwork are used anywhere in the repo or tests.
 
+## macOS (Apple Silicon)
+
+Native arm64 build, no Rosetta/Wine — see [`docs/MACOS.md`](docs/MACOS.md):
+
+```bash
+./scripts/build-macos-arm64.sh   # self-contained publish + osaki.app bundle
+./scripts/launch-macos.sh        # open the app
+```
+
+## Diagnostics (F3 / F4)
+
+- **F3** during gameplay toggles a diagnostic overlay: update/draw thread fps and
+  jitter, frame time, audio vs gameplay clock deviation, paddle/target angles,
+  angular judgement error, current note type, particle/effect counts, preset.
+- **F4** (or pause menu → *Export diagnostic report*) writes a single privacy-safe
+  report (`osaki-diagnostic-*.txt` in the data directory's `diagnostics/`) with
+  runtime info, configuration and timing measurements — no song titles, artists or
+  audio contents. Share that one file when reporting issues.
+
+## Visual presets
+
+Settings → Visual preset: **Minimal / Reactive / Immersive**. All presets share
+identical gameplay mechanics and judgement; only presentation intensity changes.
+Reduced-effects and reduced-flashing options override presets and persist.
+
 ## How to play
 
 1. **Import** a local `.osu` or `.osz` file: drag it onto the window, or use
@@ -110,14 +135,26 @@ docs/                     architecture, conversion and report documentation
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system design, clocks, input, rendering
 - [`docs/CONVERSION.md`](docs/CONVERSION.md) — the beatmap conversion pipeline per ruleset
 - [`docs/REPORT.md`](docs/REPORT.md) — implemented features, known limitations, verification status
+- [`docs/MACOS.md`](docs/MACOS.md) — Apple Silicon build/launch, data locations, verification status
+- [`docs/PLAYTEST.md`](docs/PLAYTEST.md) — manual playtesting checklist
+- [`docs/verification/phase-b/`](docs/verification/phase-b/) — real runtime evidence
+
+## Verification
+
+- `dotnet test` — 77 tests (see `docs/REPORT.md` for coverage).
+- Scripted native runs (`OSAKI_DEMO=…`) produce real screenshots and reports;
+  phase B evidence lives in [`docs/verification/phase-b/`](docs/verification/phase-b/)
+  including four-ruleset headless playthroughs, per-note-type screenshots, all three
+  visual presets, the diagnostic overlay and a 24-frame gameplay→results sequence.
+- Manual playtesting checklist for the owner: [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 
 ## Scripted demo run (verification harness)
 
-`OSAKI_DEMO=1` runs a scripted session — import an original demo chart, tour the menus,
-play it with an autopilot paddle, capture screenshots of every screen, and exit.
-`OSAKI_DEMO=visualizer` does the same for visualizer mode. `OSAKI_SHOTS` sets the
-screenshot output directory. This harness was used to verify native execution and
-produce the screenshots in `docs/screenshots/`.
+`OSAKI_DEMO` modes: `1` (menu tour + autopilot playthrough + screenshots),
+`visualizer`, `rulesets` (four-ruleset headless playthroughs + reports), `notes`
+(per-note-type screenshots), `presets` (three visual presets), `diagnostics`
+(overlay + exported report), `transition` (24-frame results transition sequence).
+`OSAKI_SHOTS` sets the output directory. All fixtures are original synthetic charts.
 
 ## License
 

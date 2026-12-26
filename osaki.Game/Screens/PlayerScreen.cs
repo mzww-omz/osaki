@@ -79,6 +79,21 @@ public partial class PlayerScreen : OsakiScreen
     /// <summary>Start with the diagnostic overlay visible (screenshot harness).</summary>
     public bool ShowDiagnostics { get; set; }
 
+    /// <summary>Harness accessors for the automated verification runs.</summary>
+    public bool IsSettling => settling;
+    public bool IsFinished => finished;
+
+    /// <summary>Build the diagnostic report text for the current session.</summary>
+    public string BuildDiagnosticReport() => diagnosticSession.BuildReport(config, chart, preset);
+
+    /// <summary>Export the diagnostic report and return the file path.</summary>
+    public string ExportDiagnostics()
+    {
+        lastReportPath = diagnosticSession.Export(storage, config, chart, preset,
+            visualizerMode ? "visualizer mode — no judgements recorded" : string.Empty);
+        return lastReportPath;
+    }
+
     /// <summary>Diagnostic snapshot for the automated demo run.</summary>
     public string DiagnosticInfo =>
         $"{track.GetType().Name} time={track.CurrentTime:F0} len={track.Length:F0} chartEnd={chart.EndTime:F0} finished={finished} paused={paused} results={engine.Results.Count} score={score.Score}";

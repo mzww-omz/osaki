@@ -1,0 +1,44 @@
+osaki diagnostic report
+========================
+generated:        2026-12-26 08:56:00 UTC
+app version:      1.0.0.0
+framework:        osu!framework 2026.1222.0.0
+os:               Ubuntu 24.04.4 LTS
+runtime:          .NET 10.0.16
+process arch:     X64
+cpu cores:        4
+conversion ver:   2
+
+configuration
+-------------
+difficulty preset: Normal
+visual preset:     Immersive
+keyboard speed:    360 deg/s
+reduced effects:   False
+reduced flashing:  False
+track volume:      0.80
+
+chart (metadata only — no titles, artists or audio contents)
+--------------------------------------------------------------
+ruleset:           Standard
+events:            17
+  Pulse    13
+  Ribbon   1
+  Burst    1
+  Spin     1
+  Echo     1
+chart end:         14650 ms
+
+performance
+-----------
+frames sampled:    1985
+frame time avg:    4.24 ms (236.0 fps)
+frame time p95:    8.21 ms
+frame time max:    175.35 ms
+max clock deviation: 180.00 ms
+
+gameplay
+--------
+judgements:        3 (perfect 3, good 0, miss 0)
+max combo:         3
+avg angular error: 0.00 deg over 2 instantaneous notes

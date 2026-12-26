@@ -105,3 +105,69 @@ Per the phase plan, this deliverable covers A0–A4: playable prototype with all
 types, four-ruleset import, difficulty presets, full screen flow, visualizer mode,
 music-reactive effects, animated results, automated tests and documentation. Accounts,
 multiplayer, online rankings and server infrastructure are intentionally out of scope.
+
+---
+
+# Phase B addendum
+
+## Added in Phase B
+
+- **Human-oriented conversion (v2)**: `PatternRefiner` stage — continuity at comfort
+  velocity (60% of budget), zigzag damping that preserves small musical alternation,
+  post-dense-cluster recovery, sustained-note transition pulls; taiko redesigned to a
+  phrase-based rotating centre (don/kat ±25°, +45° per 8 taps) instead of 180° flips.
+  `ConversionVersion` bumped to 2; score-store keys include the version so old PBs are
+  deliberately invalidated rather than compared across incompatible charts.
+- **Diagnostics**: F3 overlay (thread fps/jitter from `GameHost` thread clocks, frame
+  time, audio vs gameplay clock deviation, paddle/target angle, angular error, note
+  type, particle/effect counts, preset) and F4/pause-menu report exporter writing one
+  privacy-safe file (verified by test: no titles/artists in output).
+- **Game feel**: note spawn fade+scale-in, stream comet tails, live ribbon tracking
+  tint, spin progress arc with paddle-following direction, arc-flash impact feedback,
+  900 ms settle transition into results. Judgement remains raw-audio-timestamp based;
+  no input smoothing was added.
+- **Visual presets**: Minimal/Reactive/Immersive (`VisualPresets` parameter mapping),
+  live-reloadable, reduced effects/flashing override.
+- **Results**: song header, dimmed locally-imported artwork with geometric fallback,
+  slow counter-rotating background rings, texture store disposed on exit.
+- **macOS readiness**: platform data dir (`~/Library/Application Support/osaki`),
+  `scripts/build-macos-arm64.sh` (self-contained osx-arm64 + .app bundle + ad-hoc
+  sign), `scripts/launch-macos.sh`, `scripts/build-linux.sh`, original icon.
+- **Verification harness modes**: `rulesets`, `notes`, `presets`, `diagnostics`,
+  `transition` — evidence in `docs/verification/phase-b/`.
+
+## Phase B verification evidence
+
+- 77/77 tests pass (20 new: pattern refiner properties, angular error, artwork
+  parsing/import, taiko movement, diagnostic session aggregation + report privacy).
+- Four headless ruleset playthroughs (autopilot): Standard 15/15, Taiko 31/31,
+  Catch 11/11, Mania 11/11 perfect judgements — see
+  `docs/verification/phase-b/ruleset-playthroughs.txt`.
+- Real screenshots: every note type, dense section, three presets, diagnostic
+  overlay, 24-frame gameplay→results sequence, per-ruleset results.
+- Linux self-contained publish (`scripts/build-linux.sh`) executed end-to-end.
+- osx-arm64 cross-publish statically inspected: 18 ARM64 Mach-O binaries, 0 x86-64;
+  BASS dylibs are universal binaries with arm64 slices.
+
+## Phase B defects found and fixed during verification
+
+1. Fixture generator glued `[HitObjects]` to the first object line (raw-string
+   newline) — all verification charts converted empty; fixed and re-verified.
+2. `SpriteText` does not break lines on `\n` in framework 2026.1222.0 — diagnostic
+   overlay rendered as one line; rebuilt with per-line drawables.
+3. Autopilot spin rotation was per-frame (frame-rate dependent) — made time-based.
+4. Screenshot harness didn't create subdirectories — transition frames failed.
+5. `Storage.GetFullPath(createIfNotExisting)` doesn't create subdirectories in
+   NativeStorage — report export failed; explicit `Directory.CreateDirectory`.
+6. Shell `grep -c` in an `&&` chain silently skipped a verification run (stale
+   artifacts) — process note, not a code defect.
+
+## Still unverified (honest)
+
+- Actual macOS execution, audio output on real hardware, human game feel — see
+  `docs/MACOS.md` and `docs/PLAYTEST.md`; the owner can now run the checklist and
+  return a single F4 diagnostic report.
+- Frame pacing on GPU hardware (all measurements here are llvmpipe software
+  rendering; the harness notes this in every report).
+- Visual preset differences are subtle with silent audio; real-music behaviour
+  needs the owner's playtest.

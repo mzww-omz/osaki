@@ -254,7 +254,8 @@ public partial class CircularPlayfield : CompositeDrawable
 
             if (ev.Type == NoteType.Spin && gameTime >= ev.Time - 100 && gameTime <= ev.Time + ev.Duration)
             {
-                paddle.Angle = Angular.Wrap360(paddle.Angle + 6f);
+                // Time-based rotation (360 deg/s) — frame-rate independent.
+                paddle.Angle = Angular.Wrap360(paddle.Angle + 360f * (float)Time.Elapsed / 1000f);
                 return;
             }
 
