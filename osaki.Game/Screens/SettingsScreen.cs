@@ -15,8 +15,19 @@ public partial class SettingsScreen : OsakiScreen
     [Resolved]
     private OsakiConfigManager config { get; set; } = null!;
 
-    public SettingsScreen()
+    private static BasicSliderBar<double> styled_slider(osu.Framework.Bindables.Bindable<double> bindable) => new BasicSliderBar<double>
     {
+        RelativeSizeAxes = Axes.X,
+        Height = 24,
+        Current = bindable,
+        BackgroundColour = OsakiColours.Ring,
+        SelectionColour = OsakiColours.Accent
+    };
+
+    protected override void LoadComplete()
+    {
+        base.LoadComplete();
+
         AddInternal(new FillFlowContainer
         {
             Direction = FillDirection.Vertical,
@@ -31,20 +42,10 @@ public partial class SettingsScreen : OsakiScreen
                 new OsakiSpriteText(32, centred: true) { Text = "Settings", Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre, Margin = new MarginPadding { Bottom = 10 } },
 
                 new OsakiSpriteText(16, OsakiColours.TextDim) { Text = "Keyboard rotation speed (degrees/second)" },
-                new BasicSliderBar<double>
-                {
-                    RelativeSizeAxes = Axes.X,
-                    Height = 24,
-                    Current = config.GetBindable<double>(OsakiSetting.KeyboardSpeed)
-                },
+                styled_slider(config.GetBindable<double>(OsakiSetting.KeyboardSpeed)),
 
                 new OsakiSpriteText(16, OsakiColours.TextDim) { Text = "Music volume" },
-                new BasicSliderBar<double>
-                {
-                    RelativeSizeAxes = Axes.X,
-                    Height = 24,
-                    Current = config.GetBindable<double>(OsakiSetting.TrackVolume)
-                },
+                styled_slider(config.GetBindable<double>(OsakiSetting.TrackVolume)),
 
                 new BasicCheckbox
                 {

@@ -25,7 +25,7 @@ public partial class NoteDrawable : CompositeDrawable
     public readonly bool IsChainElement;
 
     private readonly Container body;
-    private readonly Drawable mainVisual;
+    private readonly Drawable mainVisual = null!;
     private readonly Drawable? trailDot;
     private readonly CircularProgress? ribbonArc;
     private readonly Drawable? headMarker;

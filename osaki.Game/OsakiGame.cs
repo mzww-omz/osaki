@@ -72,12 +72,12 @@ public partial class OsakiGame : FrameworkGame
     /// </summary>
     private void run_demo_if_requested()
     {
-        if (Environment.GetEnvironmentVariable("OSAKI_DEMO") != "1")
+        string mode = Environment.GetEnvironmentVariable("OSAKI_DEMO") ?? string.Empty;
+        if (mode != "1" && mode != "visualizer")
             return;
 
         string shotsDir = Environment.GetEnvironmentVariable("OSAKI_SHOTS") ?? Path.Combine(Environment.CurrentDirectory, "docs", "screenshots");
-
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "00-main-menu"), 600);
+        bool visualizer = mode == "visualizer";
 
         Scheduler.AddDelayed(() =>
         {
@@ -93,7 +93,16 @@ public partial class OsakiGame : FrameworkGame
                 File.WriteAllText(osuPath, DemoContent.GenerateDemoOsu());
 
                 demoBeatmap = beatmaps.Import(osuPath);
-                screenStack.Push(new SongSelectScreen());
+
+                if (visualizer)
+                {
+                    demoPlayer = new PlayerScreen(demoBeatmap, DifficultyPresets.Normal, visualizerMode: true);
+                    screenStack.Push(demoPlayer);
+                }
+                else
+                {
+                    screenStack.Push(new SongSelectScreen());
+                }
             }
             catch (Exception e)
             {
@@ -103,7 +112,24 @@ public partial class OsakiGame : FrameworkGame
             }
         }, 900);
 
+        if (visualizer)
+        {
+            Scheduler.AddDelayed(() => take_screenshot(shotsDir, "10-visualizer-early"), 5000);
+            Scheduler.AddDelayed(() => take_screenshot(shotsDir, "11-visualizer-late"), 12000);
+            Scheduler.AddDelayed(() => Host.Exit(), 16000);
+            return;
+        }
+
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "00-main-menu"), 600);
         Scheduler.AddDelayed(() => take_screenshot(shotsDir, "01-song-select"), 2100);
+
+        Scheduler.AddDelayed(() => screenStack.Push(new SettingsScreen()), 2400);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "02-settings"), 3300);
+        Scheduler.AddDelayed(() => screenStack.Exit(), 3600);
+
+        Scheduler.AddDelayed(() => screenStack.Push(new ImportScreen()), 3900);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "03-import"), 4800);
+        Scheduler.AddDelayed(() => screenStack.Exit(), 5100);
 
         Scheduler.AddDelayed(() =>
         {
@@ -112,13 +138,13 @@ public partial class OsakiGame : FrameworkGame
 
             demoPlayer = new PlayerScreen(demoBeatmap, DifficultyPresets.Normal) { Autopilot = true };
             screenStack.Push(demoPlayer);
-        }, 2700);
+        }, 5400);
 
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "02-gameplay-early"), 6500);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "03-gameplay-mid"), 10500);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "04-gameplay-late"), 14000);
-        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "05-results"), 22500);
-        Scheduler.AddDelayed(() => Host.Exit(), 25000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "04-gameplay-early"), 9000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "05-gameplay-mid"), 13000);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "06-gameplay-late"), 16500);
+        Scheduler.AddDelayed(() => take_screenshot(shotsDir, "07-results"), 25500);
+        Scheduler.AddDelayed(() => Host.Exit(), 28000);
     }
 
     private async void take_screenshot(string shotsDir, string name)

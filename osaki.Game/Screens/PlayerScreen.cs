@@ -10,7 +10,6 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.IO.Stores;
-using osu.Framework.Platform;
 using osu.Framework.Screens;
 using osu.Framework.Timing;
 using osuTK;
@@ -40,9 +39,6 @@ public partial class PlayerScreen : OsakiScreen
 
     [Resolved]
     private AudioManager audio { get; set; } = null!;
-
-    [Resolved]
-    private Storage storage { get; set; } = null!;
 
     private OsakiChart chart = null!;
     private Track track = null!;
