@@ -54,7 +54,7 @@ public static class ChartConverter
     private const float playfield_cy = 192f;
 
     private static float spatial_angle(HitObjectData obj) =>
-        Angular.FromVector(new System.Numerics.Vector2(obj.X - playfield_cx, obj.Y - playfield_cy));
+        Angular.FromVector(new osuTK.Vector2(obj.X - playfield_cx, obj.Y - playfield_cy));
 
     private static List<UnifiedEvent> standard_events(BeatmapData beatmap)
     {
@@ -81,19 +81,19 @@ public static class ChartConverter
                     for (int k = 1; k <= repeats; k++)
                     {
                         var pos = path.PositionAt(obj.PixelLength * k, repeats);
-                        chain.Add((obj.Time + duration * k / repeats, Angular.FromVector(pos - new System.Numerics.Vector2(playfield_cx, playfield_cy))));
+                        chain.Add((obj.Time + duration * k / repeats, Angular.FromVector(pos - new osuTK.Vector2(playfield_cx, playfield_cy))));
                     }
 
                     var endPos = path.PositionAt(obj.PixelLength * repeats, repeats);
                     events.Add(new UnifiedEvent(obj.Time, UnifiedKind.Chain, duration, angle,
-                        Angular.FromVector(endPos - new System.Numerics.Vector2(playfield_cx, playfield_cy)),
+                        Angular.FromVector(endPos - new osuTK.Vector2(playfield_cx, playfield_cy)),
                         1f, 0, repeats, chain));
                 }
                 else
                 {
                     var endPos = path.PositionAt(obj.PixelLength, 1);
                     events.Add(new UnifiedEvent(obj.Time, UnifiedKind.Hold, duration, angle,
-                        Angular.FromVector(endPos - new System.Numerics.Vector2(playfield_cx, playfield_cy)), 1f, 0, 1));
+                        Angular.FromVector(endPos - new osuTK.Vector2(playfield_cx, playfield_cy)), 1f, 0, 1));
                 }
             }
             else if (obj.IsSpinner)
