@@ -5,6 +5,7 @@ using osaki.Game.Screens;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Platform;
+using osu.Framework;
 using osu.Framework.Screens;
 using FrameworkGame = osu.Framework.Game;
 using SixLabors.ImageSharp;
@@ -20,7 +21,22 @@ public partial class OsakiGame : FrameworkGame
     private PlayerScreen? demoPlayer;
     private Core.Import.ImportedBeatmap? demoBeatmap;
 
-    protected override Storage CreateStorage(GameHost host, Storage defaultStorage) => storage = defaultStorage;
+    protected override Storage CreateStorage(GameHost host, Storage defaultStorage)
+    {
+        // Platform-appropriate persistent data directory:
+        // macOS keeps the platform convention (~/Library/Application Support/osaki)
+        // instead of the XDG default .NET would choose on Unix.
+        if (RuntimeInfo.OS == RuntimeInfo.Platform.macOS)
+        {
+            string path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library", "Application Support", "osaki");
+
+            return storage = new NativeStorage(path, host);
+        }
+
+        return storage = defaultStorage;
+    }
     protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
     {
         var dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
