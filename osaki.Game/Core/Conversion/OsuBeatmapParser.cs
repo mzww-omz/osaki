@@ -85,6 +85,9 @@ public sealed class BeatmapData
     public string Creator { get; set; } = "Unknown";
     public string Version { get; set; } = "Unknown";
     public string AudioFilename { get; set; } = string.Empty;
+
+    /// <summary>Background artwork filename referenced by the [Events] section, if any.</summary>
+    public string BackgroundFile { get; set; } = string.Empty;
     public float CircleSize { get; set; } = 4;
     public double SliderMultiplier { get; set; } = 1.4;
     public List<TimingPoint> TimingPoints { get; } = new List<TimingPoint>();
@@ -198,6 +201,10 @@ public static class OsuBeatmapParser
                 case "HitObjects":
                     parse_hit_object(line, beatmap);
                     break;
+
+                case "Events":
+                    parse_event(line, beatmap);
+                    break;
             }
         }
 
@@ -245,6 +252,18 @@ public static class OsuBeatmapParser
             HitSound = hitSound,
             Extras = parts.Length > 5 ? parts[5..] : Array.Empty<string>()
         });
+    }
+
+    private static void parse_event(string line, BeatmapData beatmap)
+    {
+        // Background events look like: 0,0,"bg.jpg",0,0  or  Background,0,0,"bg.jpg"
+        if (!line.StartsWith("0,0") && !line.StartsWith("Background"))
+            return;
+
+        int firstQuote = line.IndexOf('"');
+        int lastQuote = line.LastIndexOf('"');
+        if (firstQuote >= 0 && lastQuote > firstQuote)
+            beatmap.BackgroundFile = line[(firstQuote + 1)..lastQuote];
     }
 
     private static int parse_int(string s) =>

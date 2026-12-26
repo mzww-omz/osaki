@@ -43,15 +43,18 @@ public class ScoreStore
         }
     }
 
-    private static string key(string beatmapId, string preset) => $"{beatmapId}:{preset}";
+    private static string key(string beatmapId, string preset, int conversionVersion) =>
+        $"{beatmapId}:{preset}:v{conversionVersion}";
 
-    public ScoreEntry? GetBest(string beatmapId, string preset) =>
-        entries.TryGetValue(key(beatmapId, preset), out var entry) ? entry : null;
+    public ScoreEntry? GetBest(string beatmapId, string preset, int conversionVersion) =>
+        entries.TryGetValue(key(beatmapId, preset, conversionVersion), out var entry) ? entry : null;
 
-    /// <summary>Submit a result. Returns true when it is a new personal best.</summary>
-    public bool Submit(string beatmapId, string preset, PlayResult result)
+    /// <summary>Submit a result. Returns true when it is a new personal best.
+    /// The conversion version is part of the key: chart-affecting conversion changes
+    /// deliberately start a fresh leaderboard rather than comparing incompatible scores.</summary>
+    public bool Submit(string beatmapId, string preset, int conversionVersion, PlayResult result)
     {
-        string k = key(beatmapId, preset);
+        string k = key(beatmapId, preset, conversionVersion);
         bool isBest = !entries.TryGetValue(k, out var existing) || result.Score > existing.Score;
 
         if (isBest)

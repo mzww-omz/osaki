@@ -72,6 +72,13 @@ public sealed class JudgedEvent
 
     /// <summary>True for Echo chain secondaries.</summary>
     public bool IsChainElement { get; init; }
+
+    /// <summary>
+    /// Angular distance (degrees) between the paddle and the note angle at the hit timestamp.
+    /// Recorded for instantaneous notes; 0 for sustained notes (which use Coverage instead).
+    /// Used by the diagnostic overlay and game-feel analysis.
+    /// </summary>
+    public float AngularError { get; init; }
 }
 
 /// <summary>
@@ -172,7 +179,7 @@ public sealed class JudgementEngine
             : distance <= goodWindow ? Judgement.Good
             : Judgement.Miss;
 
-        return new JudgedEvent { Event = ev, Judgement = judgement, IsChainElement = isChain };
+        return new JudgedEvent { Event = ev, Judgement = judgement, IsChainElement = isChain, AngularError = distance };
     }
 
     private JudgedEvent judge_ribbon(OsakiEvent ev, bool isChain)

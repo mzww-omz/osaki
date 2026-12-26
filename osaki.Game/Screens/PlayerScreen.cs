@@ -217,10 +217,10 @@ public partial class PlayerScreen : OsakiScreen
             score.FullCombo,
             score.Grade.ToString());
 
-        bool isNewBest = session.Scores.Submit(beatmap.Id, preset.Name, result);
+        bool isNewBest = session.Scores.Submit(beatmap.Id, preset.Name, chart.ConversionVersion, result);
 
         ValidForResume = false;
-        this.Push(new ResultsScreen(beatmap, chart, preset, result, isNewBest, session.Scores.GetBest(beatmap.Id, preset.Name)));
+        this.Push(new ResultsScreen(beatmap, chart, preset, result, isNewBest, session.Scores.GetBest(beatmap.Id, preset.Name, chart.ConversionVersion)));
     }
 
     private void toggle_pause()

@@ -16,7 +16,8 @@ public static class ChartConverter
     public static OsakiChart Convert(BeatmapData beatmap, DifficultyPreset preset)
     {
         List<UnifiedEvent> unified = ToUnifiedEvents(beatmap);
-        List<OsakiEvent> events = RadialPatternGenerator.Generate(beatmap.Ruleset, unified, beatmap);
+        List<OsakiEvent> generated = RadialPatternGenerator.Generate(beatmap.Ruleset, unified, beatmap);
+        List<OsakiEvent> events = PatternRefiner.Refine(generated, preset);
 
         var chart = new OsakiChart
         {
@@ -278,8 +279,11 @@ public static class ChartConverter
             if (ruleset == SourceRuleset.Mania && keys <= 0)
                 keys = 4;
 
-            // Taiko anchor state: don anchors at 90/270, kat anchors at 0/180.
-            float donAnchor = 90f, katAnchor = 270f;
+            // Taiko phrase state: a slowly rotating phrase centre keeps movement small
+            // and musical. Don sits slightly counter-clockwise of the centre, kat slightly
+            // clockwise; the centre advances one step every phrase (8 taps).
+            float taikoCentre = 90f;
+            int taikoTapIndex = 0;
 
             foreach (var u in unified.OrderBy(e => e.Time))
             {
@@ -287,12 +291,19 @@ public static class ChartConverter
                 {
                     case UnifiedKind.Tap:
                     {
-                        float angle = ruleset switch
+                        float angle;
+                        if (ruleset == SourceRuleset.Taiko)
                         {
-                            SourceRuleset.Taiko => next_taiko_anchor(u.Column, ref donAnchor, ref katAnchor),
-                            SourceRuleset.Mania => column_angle(u.Column, keys),
-                            _ => u.AngleHint
-                        };
+                            taikoTapIndex++;
+                            if (taikoTapIndex > 1 && taikoTapIndex % 8 == 1)
+                                taikoCentre = Angular.Wrap360(taikoCentre + 45f);
+
+                            angle = Angular.Wrap360(taikoCentre + (u.Column == 1 ? 25f : -25f));
+                        }
+                        else
+                        {
+                            angle = ruleset == SourceRuleset.Mania ? column_angle(u.Column, keys) : u.AngleHint;
+                        }
 
                         events.Add(new OsakiEvent { Time = u.Time, Angle = angle, Type = NoteType.Pulse, Strength = u.Strength });
                         lastAngle = angle;
@@ -301,12 +312,9 @@ public static class ChartConverter
 
                     case UnifiedKind.Accent:
                     {
-                        float angle = ruleset switch
-                        {
-                            SourceRuleset.Taiko => u.Column == 1 ? katAnchor : donAnchor,
-                            SourceRuleset.Mania => u.AngleHint,
-                            _ => u.AngleHint
-                        };
+                        float angle = ruleset == SourceRuleset.Taiko
+                            ? taikoCentre
+                            : u.AngleHint;
 
                         events.Add(new OsakiEvent { Time = u.Time, Angle = angle, Type = NoteType.Burst, Strength = u.Strength });
                         lastAngle = angle;
@@ -390,18 +398,6 @@ public static class ChartConverter
             }
 
             return events.OrderBy(e => e.Time).ToList();
-        }
-
-        private static float next_taiko_anchor(int column, ref float donAnchor, ref float katAnchor)
-        {
-            if (column == 1)
-            {
-                katAnchor = katAnchor == 0f ? 180f : 0f;
-                return katAnchor;
-            }
-
-            donAnchor = donAnchor == 90f ? 270f : 90f;
-            return donAnchor;
         }
     }
 }

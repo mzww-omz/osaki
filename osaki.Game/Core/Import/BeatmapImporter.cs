@@ -13,16 +13,18 @@ public sealed class ImportedBeatmap
     public required BeatmapData Data { get; init; }
 
     /// <summary>Full path of the audio file, or null when the beatmap has no audio.</summary>
-    public string? AudioPath
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(Data.AudioFilename))
-                return null;
+    public string? AudioPath => locate(Data.AudioFilename);
 
-            string candidate = Path.Combine(Directory, Data.AudioFilename);
-            return File.Exists(candidate) ? candidate : null;
-        }
+    /// <summary>Full path of the background artwork, or null when unavailable.</summary>
+    public string? BackgroundPath => locate(Data.BackgroundFile);
+
+    private string? locate(string fileName)
+    {
+        if (string.IsNullOrEmpty(fileName))
+            return null;
+
+        string candidate = Path.Combine(Directory, fileName);
+        return File.Exists(candidate) ? candidate : null;
     }
 }
 
@@ -64,14 +66,18 @@ public static class BeatmapImporter
             Directory.CreateDirectory(workingDir);
             File.Copy(sourcePath, Path.Combine(workingDir, Path.GetFileName(sourcePath)));
 
-            // Loose .osu files reference their audio by name; copy it alongside when present.
+            // Loose .osu files reference audio and artwork by name; copy them alongside when present.
             string sourceDir = Path.GetDirectoryName(Path.GetFullPath(sourcePath))!;
-            string audioName = try_read_audio_filename(Path.Combine(workingDir, Path.GetFileName(sourcePath)));
-            if (!string.IsNullOrEmpty(audioName))
+            string stagedOsu = Path.Combine(workingDir, Path.GetFileName(sourcePath));
+
+            foreach (string reference in new[] { try_read_audio_filename(stagedOsu), try_read_background_filename(stagedOsu) })
             {
-                string audioSource = Path.Combine(sourceDir, audioName);
-                if (File.Exists(audioSource))
-                    File.Copy(audioSource, Path.Combine(workingDir, audioName));
+                if (string.IsNullOrEmpty(reference))
+                    continue;
+
+                string assetSource = Path.Combine(sourceDir, reference);
+                if (File.Exists(assetSource))
+                    File.Copy(assetSource, Path.Combine(workingDir, reference));
             }
         }
 
@@ -113,6 +119,33 @@ public static class BeatmapImporter
         {
             if (line.StartsWith("AudioFilename:"))
                 return line["AudioFilename:".Length..].Trim();
+        }
+
+        return string.Empty;
+    }
+
+    private static string try_read_background_filename(string osuPath)
+    {
+        bool inEvents = false;
+
+        foreach (string line in File.ReadLines(osuPath))
+        {
+            if (line.StartsWith("["))
+            {
+                inEvents = line.StartsWith("[Events]");
+                continue;
+            }
+
+            if (!inEvents)
+                continue;
+
+            if (line.StartsWith("0,0") || line.StartsWith("Background"))
+            {
+                int firstQuote = line.IndexOf('"');
+                int lastQuote = line.LastIndexOf('"');
+                if (firstQuote >= 0 && lastQuote > firstQuote)
+                    return line[(firstQuote + 1)..lastQuote];
+            }
         }
 
         return string.Empty;

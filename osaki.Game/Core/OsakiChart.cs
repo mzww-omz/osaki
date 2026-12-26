@@ -10,7 +10,7 @@ namespace osaki.Game.Core;
 public sealed class OsakiChart
 {
     /// <summary>Bumped whenever the conversion pipeline changes in a way that alters output.</summary>
-    public const int CurrentConversionVersion = 1;
+    public const int CurrentConversionVersion = 2;
 
     public int ConversionVersion { get; set; } = CurrentConversionVersion;
 
